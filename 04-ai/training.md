@@ -40,7 +40,7 @@ Các lệnh dưới dùng dataset `training/reviewed-v1`: đây là đường d�
 ## 2. Kiểm tra dataset
 
 ```bash
-uv run python -m ai_service.training training/reviewed-v1 --require-approved
+uv run python -m training training/reviewed-v1 --require-approved
 ```
 
 Canonical labels/snapshots phải có hashes đúng, grouped splits và source evidence.
@@ -52,7 +52,7 @@ và [evaluation rubric](../06-evaluation/evaluation-plan.md).
 Terminal thứ nhất:
 
 ```bash
-uv run python -m ai_service.training.serve --config training/qwen3-8b.json --executable .venv-serving/bin/vllm --execute
+uv run python -m training.serve --config training/qwen3-8b.json --executable .venv-serving/bin/vllm --execute
 ```
 
 Bỏ `--execute` để chỉ in command, không tải/chạy weights. Server bind localhost:8001,
@@ -61,7 +61,7 @@ pin cả model/tokenizer revision, tắt thinking, bật native Hermes tool pars
 Terminal thứ hai, sau khi vLLM sẵn sàng:
 
 ```bash
-uv run python -m ai_service.training.inference training/reviewed-v1 --config training/qwen3-8b.json --base-url http://localhost:8001/v1 --output training/artifacts/baseline-v1
+uv run python -m training.inference training/reviewed-v1 --config training/qwen3-8b.json --base-url http://localhost:8001/v1 --output training/artifacts/baseline-v1
 ```
 
 Mặc định validation, không repair/retry. Mỗi case gọi endpoint thật, lưu raw response,
@@ -73,7 +73,7 @@ Nếu serving có authentication, export `AI_QWEN_API_KEY` trong shell của CLI
 Dừng vLLM trước nếu dùng cùng GPU, rồi chạy:
 
 ```bash
-UV_PROJECT_ENVIRONMENT=.venv-training uv run --no-sync python -m ai_service.training.train training/reviewed-v1 --config training/qwen3-8b.json --output training/artifacts/qwen-v1
+UV_PROJECT_ENVIRONMENT=.venv-training uv run --no-sync python -m training.train training/reviewed-v1 --config training/qwen3-8b.json --output training/artifacts/qwen-v1
 ```
 
 Recipe: NF4 4-bit/double quantization, LoRA `all-linear`, completion-only loss.
@@ -91,14 +91,14 @@ BF16 dùng khi GPU hỗ trợ, nếu không dùng FP16; không có cam kết VRA
 ## 5. Serve adapter, chạy cùng bộ đánh giá
 
 ```bash
-uv run python -m ai_service.training.serve --config training/qwen3-8b.json --adapter training/artifacts/qwen-v1 --executable .venv-serving/bin/vllm --execute
+uv run python -m training.serve --config training/qwen3-8b.json --adapter training/artifacts/qwen-v1 --executable .venv-serving/bin/vllm --execute
 ```
 
 Sau khi server sẵn sàng, ở terminal khác:
 
 ```bash
-uv run python -m ai_service.training.inference training/reviewed-v1 --config training/qwen3-8b.json --base-url http://localhost:8001/v1 --adapter training/artifacts/qwen-v1 --output training/artifacts/adapted-v1
-uv run python -m ai_service.training.compare training/artifacts/baseline-v1/report.json training/artifacts/adapted-v1/report.json --output training/artifacts/comparison-v1.json
+uv run python -m training.inference training/reviewed-v1 --config training/qwen3-8b.json --base-url http://localhost:8001/v1 --adapter training/artifacts/qwen-v1 --output training/artifacts/adapted-v1
+uv run python -m training.compare training/artifacts/baseline-v1/report.json training/artifacts/adapted-v1/report.json --output training/artifacts/comparison-v1.json
 ```
 
 Serving giữ pinned base tokenizer/template, không lấy template do trainer tự patch.
@@ -156,9 +156,9 @@ hardware taxonomy lấy trực tiếp từ catalog.
 
 | Thành phần | Source |
 | --- | --- |
-| Dataset/labels và gates | [training/dataset.py](../../ai-service/src/ai_service/training/dataset.py) |
-| Qwen config + loss mask | [qwen_config.py](../../ai-service/src/ai_service/training/qwen_config.py), [qwen_data.py](../../ai-service/src/ai_service/training/qwen_data.py) |
-| Train/capture/compare/serve | [training package](../../ai-service/src/ai_service/training/) |
+| Dataset/labels và gates | [training/dataset.py](../../ai-service/training/dataset.py) |
+| Qwen config + loss mask | [qwen_config.py](../../ai-service/training/qwen_config.py), [qwen_data.py](../../ai-service/training/qwen_data.py) |
+| Train/capture/compare/publish/serve | [training package](../../ai-service/training/) |
 | Provider + shared input projection | [qwen.py](../../ai-service/src/ai_service/infrastructure/providers/qwen.py), [qwen_protocol.py](../../ai-service/src/ai_service/infrastructure/providers/qwen_protocol.py) |
 
 Library references: [Qwen model](https://huggingface.co/Qwen/Qwen3-8B),
