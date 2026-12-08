@@ -305,7 +305,7 @@ Hệ thống AI dễ gặp lỗi: mô hình tự suy luận một sở thích (v
    - Sau khi bổ sung synthetic candidate (iGPU hoặc stock cooler), danh sách ứng viên bắt buộc phải được sắp xếp lại theo `(spending_price asc, stable_id asc)`.
    - Đảm bảo candidate 0 VNĐ luôn nằm ở vị trí đầu tiên, không bị bỏ qua bởi `break`.
 3. **Triệt tiêu Hoàn toàn Linh kiện Ảo (Zero Spec Fabrication):**
-   - Chỉ tạo synthetic iGPU khi CPU có đầy đủ `has_integrated_graphics == True`, `integrated_graphics_score != None`, và `integrated_graphics_power_watts != None`.
+   - Chỉ tạo synthetic iGPU khi CPU có `has_integrated_graphics == True` (thông qua helper duy nhất `synthetic_igpu_for_cpu` dùng chung giữa optimizer và verifier); nếu catalog không công bố riêng `integrated_graphics_power_watts`, công suất phụ trội mặc định là `0W` vì `cpu.tdp_watts` đã bao gồm gói CPU+iGPU. Không bao giờ bịa `performance_score` (cấu hình thiếu điểm benchmark luôn giữ trạng thái `UNRANKED` và chỉ xếp hạng theo các thông số vật lý thật có trong catalog).
    - Chỉ tạo synthetic stock cooler khi CPU có đầy đủ `includes_stock_cooler == True`, `stock_cooler_height_mm != None`, và `stock_cooler_score != None`.
    - Định danh synthetic candidate sử dụng UUIDv5 determinism: `uuid5(SYNTHETIC_NAMESPACE, f"{stable_component_id(cpu)}:igpu")`.
 4. **Kiểm tra Tương thích Cơ - Điện Tuyệt đối:**
