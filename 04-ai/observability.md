@@ -78,6 +78,21 @@ Ngoài ra có timestamp, level, run/conversation/execution ID và generation.
 Đọc trang thành công nhưng trang bị chặn có thể là `SUCCEEDED / UNREADABLE`.
 Lỗi ghi class/static classification, không dump exception body/stack.
 
+Các warning `provider.call_retrying`, `provider.call_failed` và
+`provider.call_unclassified` dùng cùng bộ trường. `duration_ms` đo một attempt
+trước backoff, `attempt` và `max_attempts` cho biết số lần gọi, `error_chain` chỉ
+chứa tên các loại exception. HTTP status và message rút gọn của provider giúp
+đối chiếu lỗi với nhà cung cấp.
+
+| `retry_reason` | Ý nghĩa |
+| --- | --- |
+| `TRANSIENT_FAILURE` | Sẽ gọi lại sau `delay_s`. |
+| `ATTEMPTS_EXHAUSTED` | Đã hết số lần thử trong lượt gọi model. |
+| `RETRY_GUARD_REJECTED` | Caller chặn retry, ví dụ stream đã gửi nội dung. |
+| `DEFERRED_TO_SUPERVISOR` | Timeout hoặc rate limit được chuyển lên supervisor. |
+| `TERMINAL_HTTP_STATUS` | HTTP status nằm ngoài nhóm retry. |
+| `UNCLASSIFIED_ERROR` | Không phân loại được lỗi theo policy provider. |
+
 ## Ownership và giới hạn
 
 - Instrumentation nằm ở infrastructure; không nhét logging vào optimizer/domain.
@@ -90,9 +105,11 @@ Lỗi ghi class/static classification, không dump exception body/stack.
   chính sách conversation90 ngày không tự áp vào telemetry. Export không phải audit journal:
   collector lỗi, queue đầy hoặc process bị kill vẫn có thể mất log; không được chặn business flow.
 - Chưa tự truyền W3C context sang backend/external websites; trace này bao phủ AI execution,
-  không mặc nhiên là distributed trace của mọi service. Chưa có token/cost dashboard.
+  không mặc nhiên là distributed trace của mọi service. Token usage, context window và Grafana
+  dashboard (`/d/pcshop-ai-agent-observability`) được đặc tả tại [Agent Observability](agent-observability.md).
 
-Wiring: `infrastructure/observability.py`, `execution/supervisor.py`,
+Wiring: `infrastructure/observability.py`, `infrastructure/llm_observability.py`,
+`infrastructure/token_breakdown.py`, `execution/supervisor.py`,
 `graph/flexible.py`, `providers/failures.py`, `search/budgeted.py`.
 Hướng kiểm thử: [Testing](testing.md). Tiến độ: [Status](stateful-implementation-status.md).
 

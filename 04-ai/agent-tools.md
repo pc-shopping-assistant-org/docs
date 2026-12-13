@@ -96,9 +96,11 @@ bind theo ID đã tồn tại; ID không tồn tại vẫn reject, thiếu ID v�
 
 **Source evidence:** model chỉ trả quote nguyên văn khi trích xuất
 requirements, chọn/sửa pending hoặc đề xuất requirements trong ReAct. Application
-tìm quote trong đúng user message (hoặc `source_text` của proposal) rồi tính
-`start/end` trước khi ghi state. Quote thiếu hoặc trùng vị trí bị từ chối; model
-không được tự cung cấp offset. Checkpoint cũ vẫn đọc theo contract nội bộ có span.
+tìm quote rồi tính `start/end` trước khi ghi state. `propose_requirements` chỉ gửi
+thay đổi. Nếu `source_text` sao chép nguyên văn tin nhắn hiện tại, application
+dùng chính tin nhắn đó để bind. Proposal dựa trên lịch sử hoặc nội dung do model
+đề xuất vẫn cần xác nhận. Model không cung cấp offset. Checkpoint cũ vẫn đọc theo
+contract nội bộ có span.
 
 Native tool calling dùng OpenAI/Gemini/Qwen adapters; không text parser/`exec`.
 Chỉ bind allowed subset. Mặc định tối đa **4 calls/batch, 8 calls/run**.
@@ -121,6 +123,9 @@ Chọn `build_ref` hợp lệ đủ để application lấy evidence ref tương
 bắt đầu không được bỏ completion check bằng cách chuyển sang text thường; repair
 yêu cầu `submit_result` khi optimizer đã có kết quả. `SEARCH_INCOMPLETE` không được
 diễn giải thành thiếu ngân sách hay vô nghiệm.
+Khi graph đã nhận đề xuất thay đổi gắn với tin nhắn hiện tại, kết quả build chỉ
+được publish sau khi yêu cầu được xác thực và áp dụng. Receipt từ bộ yêu cầu cũ
+không đủ để dùng lại cấu hình khi repair đã hết lượt.
 
 Capacity hiện tại: tối đa 3.000 mapped variants, 30 trang ×100 sản phẩm; vẫn dùng
 48 IO attempts/run. Checkpoint tối đa16 MB, canonical build result tối đa8 MB;

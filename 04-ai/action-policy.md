@@ -15,9 +15,35 @@ Phạm vi gồm UC-AI-001 đến UC-AI-005. Policy áp dụng cho lượt chat S
 3. Native provider cấp schema từ cùng danh sách được ghi trong checkpoint của bước. Graph kiểm tra phản hồi theo danh sách đó. Dispatcher và Requirement Admission tiếp tục kiểm tra quyền, trạng thái và đối tượng ở lúc thực thi. Accepted Snapshot chỉ nhận kết quả qua publication đã kiểm chứng.
 4. Routing Recovery mở lại tối đa một tool đọc bị lọc trong một run khi có bằng chứng độc lập cho thấy còn cần kết quả của tool đó. Semantic Repair xử lý các lời gọi đủ schema và nằm trong offer nhưng mâu thuẫn với yêu cầu rõ ràng hoặc đối tượng đã chọn. Ví dụ, một nghiên cứu driver không trả lời được câu hỏi tương thích vật lý giữa CPU và mainboard khi không có yêu cầu về phần mềm. Hai cơ chế dùng phản hồi sửa lỗi và ledger hiện có. Kết quả hợp lệ của các lời gọi khác trong batch vẫn được lưu.
 
+Yêu cầu driver độc lập vẫn được cấp tool khi đi cùng câu hỏi tương thích. Khi tra cứu catalog lặp lại mà ledger không có thêm bằng chứng, agent nhận gợi ý tiếp tục hoặc trả kết quả chưa đủ dữ liệu. Gợi ý vẫn cho phép chạy lại truy vấn. Khi một đối tượng so sánh không tìm thấy, agent có thể nộp lần tra cứu thất bại để trả kết quả chưa hoàn thành.
+
+Với `submit_result`, hệ thống có thể khôi phục refs còn thiếu từ quote khớp với nguồn đọc được và thuộc ledger của lượt hiện tại. Refs do model cung cấp vẫn được kiểm tra như trước. Requirement Admission trả item, quote và toán tử ngân sách được hỗ trợ khi dữ liệu nhập không hợp lệ.
+
 Policy version và flags được chốt ở checkpoint bắt đầu run. Offer được ghi theo lần gọi model. Các run cũ thiếu cấu hình policy tiếp tục với tối ưu tắt và dùng vòng kiểm tra hiện hành. Khi thay đổi quy tắc routing làm thay đổi ý nghĩa quyết định, cần giữ cách đọc phiên bản còn có run đang phục hồi.
 
+## Bằng chứng catalog
+
+Khi tìm sản phẩm, dùng mã sản phẩm hoặc dung lượng làm từ khóa. Đặt loại sản phẩm ở `category`. Tra thông số trong kết quả. Ví dụ, khi hỏi độ ồn của nguồn 750W, tìm `750W` trong `PSU`. Thêm từ khóa về quạt có thể loại mất cả sản phẩm phù hợp.
+
+Ở bước sửa chỉ còn hành động nộp kết quả, chế độ `constrained` có thể cấp danh sách bằng chứng đánh số từ 1 cho một tác vụ tra cứu catalog. Số chỉ có nghĩa trong lần gọi đó. Runtime kiểm tra lại run, tác vụ, revision và danh sách trước khi đổi số thành ID trong Ledger. Grounding và Completion Validation vẫn kiểm tra kết quả.
+
+| Bằng chứng | Kết quả |
+| --- | --- |
+| Truy vấn đúng đối tượng trả rỗng | `UNRESOLVED / NO_RESULTS` |
+| Có sản phẩm nhưng catalog thiếu thông số được hỏi về tốc độ quạt hoặc độ ồn | `UNRESOLVED / PRODUCT_FOUND_BUT_SPEC_MISSING` |
+| Truy vấn sai đối tượng | Yêu cầu sửa truy vấn trong ngân sách hiện có |
+
 ## Cấu hình
+
+Khi người dùng nhờ tư vấn trọn bộ PC, policy nhận diện cả hành động và đối
+tượng của câu. Tư vấn nguồn cho một bộ PC, hỏi về cấu hình đã lưu hoặc chỉ
+có sẵn ngân sách không đủ để khởi chạy optimizer.
+
+Với sản phẩm tại shop, policy ưu tiên tìm kiếm và chi tiết catalog. Nếu người
+dùng cũng muốn đối chiếu thông số hãng, agent có thể tra thêm nguồn kỹ thuật.
+Khi xác nhận kết quả tại shop, graph kiểm tra ref sản phẩm được chọn trong
+ledger của lượt hiện tại. Kết quả web riêng lẻ không đủ. Khi không tìm được
+sản phẩm, cần nộp mã lần tra cứu catalog để kiểm tra kết quả thiếu dữ liệu.
 
 | Biến | Mặc định | Phạm vi |
 |---|---|---|
