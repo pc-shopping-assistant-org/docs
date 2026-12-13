@@ -2,6 +2,22 @@
 
 Phạm vi gồm UC-AI-001 đến UC-AI-005. Policy áp dụng cho lượt chat Stateful ReAct của khách hàng đã đăng nhập, với catalog và quyền thực thi do ứng dụng xác nhận.
 
+## Điều kiện công bố câu trả lời
+
+Runtime xác định bằng chứng cần có từ câu hỏi và ngữ cảnh đã xác nhận. Quy tắc này chạy cả khi tắt Policy D. Với câu hỏi phụ, hệ thống kiểm tra nội dung lượt mới và giữ tác vụ đang chờ. Khi tiếp tục tác vụ, yêu cầu ban đầu vẫn có hiệu lực.
+
+| Yêu cầu | Bằng chứng cần chọn |
+| --- | --- |
+| Chào hỏi, giải thích khái niệm | Có thể trả lời trực tiếp |
+| Thông số theo hãng | Trích dẫn hoặc dữ kiện đúng model và thuộc tính trên tên miền hãng sau chuyển hướng |
+| Driver | Nguồn chính thức đúng thiết bị và hệ điều hành nếu được chỉ định |
+| Giá hoặc tồn kho tại shop | Sản phẩm catalog có giá hoặc trạng thái tồn kho tương ứng. `ACTIVE` chỉ cho biết sản phẩm đang được công bố |
+| Tương thích | Kết quả kiểm tra đúng linh kiện hoặc nguồn đọc được có thông tin tương thích |
+
+`RESPOND` và `FINAL_ANSWER` dùng chung `require_evidence` khi kiểm tra quyết định và khi công bố. Mỗi yêu cầu trong lượt kết hợp phải có bằng chứng được chọn từ đúng run và revision. Khi thiếu dữ liệu, hệ thống cho phép hỏi rõ hoặc báo chưa xác minh được. Kết quả chưa đủ bằng chứng không hoàn thành tác vụ.
+
+Phạm vi kiểm tra phụ thuộc vào mẫu nhận diện model, thuộc tính và danh sách tên miền hiện có. Phần diễn giải tự do vẫn cần đánh giá chất lượng riêng.
+
 ## Nguyên nhân
 
 - `prepare_agent()` từng cho phép bộ requirements sẵn có kích hoạt optimizer trước quyết định đầu tiên. Requirements sẵn sàng chỉ cho biết optimizer có thể chạy với dữ liệu nào.
@@ -47,11 +63,23 @@ sản phẩm, cần nộp mã lần tra cứu catalog để kiểm tra kết qu�
 
 | Biến | Mặc định | Phạm vi |
 |---|---|---|
+| `AI_ACTION_ROUTING_MODE` | Chưa đặt | Chọn `off`, `rule_based` hoặc `llm`. Ưu tiên hơn `AI_ACTION_SOFT_ROUTING` |
 | `AI_ACTION_SOFT_ROUTING` | `false` | Thu hẹp Business Tools và Control Actions trước khi cấp schema |
 | `AI_ACTION_ROUTING_RECOVERY` | `false` | Mở lại tool đọc đã bị soft routing loại khi có căn cứ |
 | `AI_ACTION_SEMANTIC_REPAIR` | `false` | Từ chối cặp hành động và đối tượng mâu thuẫn với yêu cầu rõ ràng |
 
 Runtime Correctness luôn hoạt động. Observer ghi các event `action_schema`, `action_offer`, `action_rejected`, `routing_recovery` và `semantic_repair`. Token schema là ước tính có nhãn tokenizer. Tổng token thực tế dùng usage từ provider.
+
+## Khi nào cần gọi Router?
+
+Ở lượt mới, ReAct có thể nhận yêu cầu trực tiếp. Bước đăng ký tác vụ chỉ diễn ra nếu quyết định của agent cần đăng ký hoặc hội thoại có tác vụ chờ xử lý. Bước diễn giải câu trả lời làm rõ chỉ phục vụ yêu cầu đang chờ. Hai bước này không cung cấp sẵn intent trước lần chọn tool đầu tiên.
+
+- `off` giữ tập hành động đủ điều kiện. `rule_based` thu hẹp bằng quy tắc hiện tại.
+- `llm` dùng provider của lượt chat để trích xuất đồng thời mục đích, phạm vi nguồn và các cụm từ nguyên văn. Đầu vào gồm câu hỏi, các yêu cầu gần đây, trích dẫn đã chấp nhận, linh kiện đã lưu và câu hỏi đang chờ. Các slot chỉ dùng cho điều hướng và kiểm tra, không được ghi vào yêu cầu mua hàng.
+- Graph chỉ đi qua `route_turn` trước lần gọi agent đầu tiên. Nó lưu `turn_route` trước khi agent chạy. Nhiều mục đích dùng hợp các nhóm tool rồi lọc theo quyền hiện tại. Ví dụ, hỏi giá tại shop và tìm driver cần cả nhóm catalog lẫn driver.
+- Nếu provider lỗi, trích dẫn sai, kết quả mơ hồ hoặc worker dừng sau khi reserve mà chưa ghi checkpoint, graph giữ tập đủ điều kiện. PostgreSQL chặn reserve Router lần hai trong cùng run. Lỗi mất lease và hết ngân sách vẫn ngăn thực thi.
+
+Router dùng một lượt trong ngân sách model. Recovery dùng cấu hình và kết quả trong checkpoint. Quyền sửa cấu hình, điều kiện chạy optimizer, kiểm tra bằng chứng và công bố vẫn do Runtime quyết định.
 
 ## Kiểm chứng
 

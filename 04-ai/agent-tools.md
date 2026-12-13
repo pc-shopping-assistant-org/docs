@@ -76,15 +76,18 @@ V2 action schemas: [tool reference](../05-api/tool-contracts.md).
 
 Model trả text thường cho hội thoại, hoặc native function call. Control functions
 `propose_requirements`, `ask_clarification`, `submit_result` được normalize thành
-internal actions; không phải business ToolResult. `submit_result` chỉ chọn refs;
-application suy ra outcome từ canonical ledger. `task_index=null` trả grounded
+internal actions. `submit_result` chọn bằng chứng và trường cần hiển thị.
+Application suy ra outcome từ canonical ledger. `task_index=null` trả grounded
 response cho lượt này mà không hoàn tất task pending. Model không xuất JSON
 FlexibleDecision; union này chỉ còn là representation nội bộ/đọc dữ liệu đã lưu.
 
-Protocol `compact-native-tools-v7` giữ wire nhỏ: proposal dùng items phẳng với
+Protocol `compact-native-tools-v8` giữ wire nhỏ. Proposal dùng items phẳng với
 `value`, optional `unit`, `quote`; application chuyển thành domain draft và validate.
-Không chạy extractor lần hai. `ask_clarification` nhận `{}`. Submit dùng `refs`/`calls`; web quote/review fields
-chỉ expose sau readable web evidence. Ordinary clarification có thể là text.
+Không chạy extractor lần hai. Khi tra driver mà thiếu hệ điều hành, model có thể
+gọi `ask_clarification({"field":"operating_system"})`. Server kiểm tra lại trường
+còn thiếu và tạo câu hỏi. Lượt này không hoàn thành tác vụ đang chờ. Câu hỏi
+làm rõ cấu hình PC vẫn do application tạo từ yêu cầu còn thiếu.
+Submit dùng `refs`/`calls`. Các trường trích dẫn web chỉ mở sau khi đọc được nguồn.
 Serving/training dùng chung projection; không đưa toàn bộ domain JSON schema vào tools.
 
 `predicate` chỉ là tên thuộc tính (`budget`, `use_case`, `capacity`), tách khỏi
@@ -154,6 +157,17 @@ ToolMessage được project theo model-step order. Resume không chạy lại t
 | `research_pc_build` | Nghiên cứu từng linh kiện trong build hiện tại/đã lưu; báo nguồn đọc được và phần còn thiếu |
 | `research_driver` | Tìm/đọc trang driver, BIOS, chipset hoặc RGB của đúng hãng; không tải/cài phần mềm |
 
+Mỗi lần gọi `search_catalog` nhận tối đa một hãng. Model có thể gửi nhiều
+truy vấn độc lập trong cùng lượt và cần kiểm tra thông số trên từng sản phẩm.
+
+Khi tìm thành công nhưng không có sản phẩm, model nhận `COMPLETED` kèm
+`NO_RESULTS`, số lượng 0 và tham số đã gửi nếu còn đủ chỗ. Kết quả này chỉ
+áp dụng cho truy vấn đó. Backend không xác nhận từng bộ lọc đã áp dụng.
+Lỗi kết nối có mã riêng. Khi thiếu bằng chứng, runtime dùng Ledger để
+báo các lần tìm rỗng, lỗi và bằng chứng chưa dẫn hoặc chưa đủ.
+Khi so sánh, phải dẫn đủ sản phẩm đã chọn dù một ứng viên riêng lẻ chỉ
+khớp một trong các mã model người dùng nêu.
+
 `search_catalog` gửi `query` tới BM25 và `semantic_query` tới kNN của search-service,
 gộp product IDs bằng RRF (`k=60`), rồi đọc catalog canonical để xác nhận ACTIVE,
 brand/category và giá/tồn kho trên **cùng SKU**. Elasticsearch chỉ chọn candidates;
@@ -170,6 +184,24 @@ Redis cache tối đa500 kết quả/query+filters, TTL5 phút. Canonical revali
 `submit_result` có thể chọn `refs`, `calls`, `build_ref` hoặc explanation refs.
 Nếu chỉ có đúng một canonical catalog/detail/comparison/build result đã hoàn tất,
 application có thể tự chọn nó; nhiều result vẫn cần lựa chọn rõ ràng.
+
+### Trả lời thông số catalog
+
+Với câu hỏi thông số, model chọn `specs` gồm các khóa trong `specifications`.
+Ví dụ `["ram_slots", "m2_slots"]` yêu cầu hai trường trên từng sản phẩm đã
+chọn. Native và compact dùng `refs`. Constrained có thể chọn bằng số thứ tự
+trong menu evidence của lần gọi hiện tại.
+
+Server lấy giá trị đơn từ từng bản ghi, giữ cả `0` và `false`. Khi thiếu
+trường, kết quả giữ phần đã xác minh và trả `UNRESOLVED` với lý do
+`PRODUCT_FOUND_BUT_SPEC_MISSING`. Trường thiếu không được điền từ sản phẩm khác.
+Publication dựng lại câu trả lời từ Ledger cùng revision.
+
+Với câu trả lời gắn trường, server thay phần diễn giải bằng dữ liệu catalog.
+Khi có evidence catalog, SSE chờ nội dung đã xác minh để tránh hiện số liệu
+nháp. Các lượt tư vấn không gắn trường vẫn có thể dùng diễn giải của model.
+
+### Nguồn web
 
 Research tools trả evidence từ trang thực sự đã đọc. Snippet không thành evidence.
 Pipeline tra registry hãng trước, review domain theo chủ đề sau; lọc cả result/final
