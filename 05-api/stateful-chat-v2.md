@@ -184,6 +184,30 @@ Completion also includes `products`: selected canonical catalog evidence project
 to public cards, never synthetic variant-to-product IDs. Attachment task bindings
 are validated against the stored request before publication.
 
+Each public product card also carries typed `in_stock` (boolean, null when unknown) and
+`category_id` (the catalog category UUID, null when the backend detail omits it). Clients
+render stock and category-scoped specification labels/units from these fields, not from prose.
+
+### Answer presentation
+
+`answer` is always the complete canonical text (validated explanation followed by the
+server-rendered blocks) and is what the evaluator, grounding and API consumers read.
+`TurnResultV2.presentation` and history `MessageViewV1.presentation` (both optional,
+omitted when absent) split it by owner without parsing it:
+
+- `narrative`: the validated, evidence-cited explanation (`submit_result.explanation`).
+- `details`: the canonical blocks that structured fields do not already carry (requested
+  specification fields, missing-spec notes, research and web-citation blocks, build text).
+  The product listing a card shows in full (name, price, stock) is omitted, and a requested
+  specification block keeps the product name and asked fields without price/stock.
+
+Only an answer that has an explanation and published every selected product as a card (at
+most `MAX_PUBLIC_PRODUCTS`) is split. A client that renders `narrative` + `details` beside
+`products`/`build` shows every validated fact once; a client without support, a legacy
+response, or an answer without `presentation` renders `answer`. `DELTA` still carries `answer`.
+`submit_result.explanation` that arrives double-escaped (literal `\n` with no real newline)
+is decoded at the tool contract, before validation.
+
 Responses retain `{data, message, errors}` with static message keys. See
 [implementation status](../04-ai/stateful-implementation-status.md) for evidence
 and remaining runtime gates.
